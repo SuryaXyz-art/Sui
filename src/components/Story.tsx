@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { toBlob } from 'html-to-image'
-import type { Wrapped } from '../lib/wrapped'
+import { shareCode, type Wrapped } from '../lib/wrapped'
 import { Card, type CardArt } from './Card'
 import { toDataUrl, type Nft } from '../lib/nfts'
 import { SuiDroplet, SuiLogo } from './Brand'
+import { BADGES } from '../lib/cardInfo'
 import { MONTH_NAMES, YEAR } from '../lib/config'
+import { favouriteApp } from '../lib/stats'
 import { busiestMonth, int, longDate, peakHour, sui, usd, walletAge } from '../lib/format'
 
 interface Props {
@@ -12,6 +14,9 @@ interface Props {
   photo: string | null
   onRestart: () => void
 }
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const COFFEE_USD = 4
 
 function Slide({ kicker, children }: { kicker: string; children: ReactNode }) {
   return (
@@ -55,15 +60,15 @@ function NftThumb({ nft }: { nft: Nft }) {
   )
 }
 
-function MonthBars({ monthly }: { monthly: number[] }) {
-  const max = Math.max(1, ...monthly)
-  const best = monthly.indexOf(Math.max(...monthly))
+function Bars({ values, labels, titles, label }: { values: number[]; labels: string[]; titles: string[]; label: string }) {
+  const max = Math.max(1, ...values)
+  const best = values.indexOf(Math.max(...values))
   return (
-    <div className="bars" role="img" aria-label="Transactions per month">
-      {monthly.map((c, i) => (
-        <div key={i} className="bar-col" title={`${MONTH_NAMES[i]}: ${int(c)}`}>
+    <div className="bars" role="img" aria-label={label}>
+      {values.map((c, i) => (
+        <div key={i} className="bar-col" title={`${titles[i]}: ${int(c)}`}>
           <div className={`bar${i === best && c > 0 ? ' best' : ''}`} style={{ height: `${Math.max(c ? 5 : 2, (c / max) * 100)}%` }} />
-          <span>{MONTH_NAMES[i][0]}</span>
+          <span>{labels[i]}</span>
         </div>
       ))}
     </div>
@@ -79,6 +84,42 @@ function txLine(count: number, days: number, capped: boolean): string {
   return 'Slow and steady. It adds up.'
 }
 
+// Falling confetti in Sui colours when the card is revealed.
+function Confetti({ color }: { color: string }) {
+  // Random once per reveal; useState's initializer keeps renders pure.
+  const [pieces] = useState(() =>
+      Array.from({ length: 70 }, (_, i) => ({
+        left: Math.random() * 100,
+        delay: Math.random() * 0.6,
+        duration: 2.2 + Math.random() * 1.6,
+        size: 6 + Math.random() * 7,
+        color: ['#298DFF', '#ffffff', color, '#7fd8ff'][i % 4],
+        spin: Math.random() > 0.5 ? 1 : -1,
+      })),
+  )
+  return (
+    <div className="confetti" aria-hidden="true">
+      {pieces.map((p, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${p.left}%`,
+            width: p.size,
+            height: p.size * 0.45,
+            background: p.color,
+            animationDelay: `${p.delay}s`,
+            animationDuration: `${p.duration}s`,
+            '--spin': p.spin,
+          } as CSSProperties}
+        />
+      ))}
+    </div>
+  )
+}
+
+const isTouch = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+const isSafari = () => /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)
+
 export function Story({ wrapped, photo, onRestart }: Props) {
   const { stats: s, archetype, tier } = wrapped
   const [index, setIndex] = useState(0)
@@ -87,6 +128,7 @@ export function Story({ wrapped, photo, onRestart }: Props) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [art, setArt] = useState<CardArt | null>(wrapped.cardArt)
   const [loadingArt, setLoadingArt] = useState<string | null>(null)
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 30 })
 
   async function chooseArt(nft: Nft | null) {
     setNote(null)
@@ -103,6 +145,7 @@ export function Story({ wrapped, photo, onRestart }: Props) {
 
   const month = busiestMonth(s.monthly)
   const hour = peakHour(s.hourly)
+  const favDay = s.txCount ? s.weekdays.indexOf(Math.max(...s.weekdays)) : -1
 
   const moments: Array<[string, string]> = []
   if (s.suinsName) moments.push(['Name on chain', `You go by ${s.suinsName}. Much better than a 0x string.`])
@@ -111,7 +154,41 @@ export function Story({ wrapped, photo, onRestart }: Props) {
   if (s.btcTxs > 0) moments.push(['Bitcoin on Sui', `${s.btcTxs} transaction${s.btcTxs === 1 ? '' : 's'} with ${s.btcSymbols.join(', ')}. Early.`])
   if (s.walrusTxs > 0) moments.push(['Walrus', `You stored data on Walrus ${s.walrusTxs} time${s.walrusTxs === 1 ? '' : 's'}.`])
   if (s.deepbookTxs > 0) moments.push(['DeepBook', `${int(s.deepbookTxs)} trade${s.deepbookTxs === 1 ? '' : 's'} on Sui's on-chain order book.`])
-  if (s.longestStreak > 1) moments.push(['Streak', `${s.longestStreak} days in a row on chain. That's commitment.`])
+  if (wrapped.nfts.length >= 10) moments.push(['Collector', `${wrapped.nfts.length}${wrapped.nfts.length >= 40 ? '+' : ''} NFTs and counting.`])
+
+  // Fun facts, only the ones this wallet actually earned.
+  const facts: Array<[string, string]> = []
+  if (s.firstMove)
+    facts.push(['🎬', `Your first move of ${YEAR} was on ${longDate(s.firstMove.time)}${s.firstMove.app && !s.firstMove.app.startsWith('App 0x') ? `, on ${s.firstMove.app}` : ''}.`])
+  if (s.gasUsd !== null && s.gasUsd > 0) {
+    const coffees = s.gasUsd / COFFEE_USD
+    facts.push([
+      '☕',
+      coffees < 1
+        ? `A whole year of gas cost less than ${coffees < 0.1 ? 'a sip of' : 'one'} coffee.`
+        : `Your gas for the year adds up to about ${int(Math.max(1, Math.round(coffees)))} coffee${Math.round(coffees) === 1 ? '' : 's'}. A small price for ${int(s.txCount)} transactions.`,
+    ])
+  }
+  if (s.longestBreak >= 7) facts.push(['🏝️', `Your longest break from the chain lasted ${s.longestBreak} days. You always came back.`])
+  if (favDay >= 0 && s.txCount >= 10) facts.push(['📆', `${WEEKDAYS[favDay]} is your day. ${Math.round(s.weekendShare * 100)}% of your moves happened on weekends.`])
+  if (s.failedTxs > 0)
+    facts.push(['😅', `${int(s.failedTxs)} transaction${s.failedTxs === 1 ? '' : 's'} failed. ${s.failedTxs >= 5 ? 'Bold experiments.' : 'Nobody’s perfect.'}`])
+  if (s.lastMove && s.txCount > 1) facts.push(['🌊', `Your most recent move: ${longDate(s.lastMove)}.`])
+
+  // What kind of Sui user you are, by share of transactions.
+  const mixRows = [
+    { key: 'dex', emoji: '🔁', name: 'Swapper', value: s.categories.dex },
+    { key: 'lending', emoji: '🏦', name: 'Banker', value: s.categories.lending },
+    { key: 'perps', emoji: '🎲', name: 'Degen (perps)', value: s.categories.perps },
+    { key: 'deepbook', emoji: '📖', name: 'Order-book trader', value: s.categories.deepbook },
+    { key: 'walrus', emoji: '🦭', name: 'Archivist (Walrus)', value: s.categories.walrus },
+    { key: 'names', emoji: '🏷️', name: 'Name collector', value: s.categories.names },
+    { key: 'other', emoji: '🧭', name: 'App explorer', value: s.categories.other },
+    { key: 'transfers', emoji: '📨', name: 'Sender (plain transfers)', value: s.transferTxs },
+  ]
+    .filter((r) => r.value > 0)
+    .sort((a, b) => b.value - a.value)
+  const mixTotal = mixRows.reduce((a, r) => a + r.value, 0)
 
   const slides: ReactNode[] = [
     <Slide kicker={`Sui Wrapped ${YEAR}`} key="intro">
@@ -127,7 +204,7 @@ export function Story({ wrapped, photo, onRestart }: Props) {
       <p className="lead">You signed</p>
       <div className="hero-num">{int(s.txCount)}{s.capped ? '+' : ''}</div>
       <p className="lead">transactions on Sui in {YEAR}. {txLine(s.txCount, s.activeDays, s.capped)}</p>
-      <MonthBars monthly={s.monthly} />
+      <Bars values={s.monthly} labels={MONTH_NAMES.map((m) => m[0])} titles={MONTH_NAMES} label="Transactions per month" />
       {month && <p className="fine">{month.name} was your biggest month, with {int(month.count)} transactions.</p>}
       {s.capped && <p className="fine">You're so active we stopped counting at 400 a month.</p>}
     </Slide>,
@@ -140,6 +217,7 @@ export function Story({ wrapped, photo, onRestart }: Props) {
           <p className="lead">
             {int(s.busiestDay.count)}{s.capped ? '+' : ''} transactions in a single day. Whatever happened, the chain remembers.
           </p>
+          <Bars values={s.weekdays} labels={WEEKDAYS.map((d) => d.slice(0, 2))} titles={WEEKDAYS} label="Transactions per weekday" />
         </>
       ) : (
         <p className="lead">A quiet year. Every legend starts with a single drop.</p>
@@ -147,7 +225,8 @@ export function Story({ wrapped, photo, onRestart }: Props) {
       <div className="pill-row">
         {s.longestStreak > 1 && <span className="pill">🔥 {s.longestStreak}-day streak</span>}
         {hour && <span className="pill">⏰ Most active around {hour}</span>}
-        <span className="pill">📅 {s.activeMonths} of 12 months</span>
+        {s.activeMonths > 0 && <span className="pill">📅 Active in {s.activeMonths} of 12 months</span>}
+        {favDay >= 0 && <span className="pill">⭐ Favourite day: {WEEKDAYS[favDay]}</span>}
       </div>
     </Slide>,
 
@@ -186,6 +265,41 @@ export function Story({ wrapped, photo, onRestart }: Props) {
         </>
       ) : (
         <p className="lead">No apps this year, just good old transfers. Keeping it simple.</p>
+      )}
+    </Slide>,
+
+    <Slide kicker="Your Sui personality" key="mix">
+      {mixRows.length ? (
+        <>
+          <p className="lead">
+            Mostly <b>{mixRows[0].emoji} {mixRows[0].name}</b>
+            {mixRows[1] ? (
+              <>
+                , with a side of {mixRows[1].emoji} {mixRows[1].name.toLowerCase()}
+              </>
+            ) : null}
+            .
+          </p>
+          <ul className="mix">
+            {mixRows.map((r) => {
+              const pct = Math.round((r.value / mixTotal) * 100)
+              return (
+                <li key={r.key}>
+                  <span className="mix-name">
+                    {r.emoji} {r.name}
+                  </span>
+                  <span className="mix-bar">
+                    <i style={{ width: `${Math.max(2, pct)}%` }} />
+                  </span>
+                  <b>{pct === 0 ? '<1' : pct}%</b>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="fine">Share of what your transactions did this year.</p>
+        </>
+      ) : (
+        <p className="lead">No activity to read this year. A blank canvas for {YEAR + 1}.</p>
       )}
     </Slide>,
 
@@ -242,6 +356,40 @@ export function Story({ wrapped, photo, onRestart }: Props) {
       )}
     </Slide>,
 
+    <Slide kicker="Badges unlocked" key="badges">
+      <p className="lead">
+        You unlocked <b>{wrapped.badges.length}</b> of {BADGES.length} badges.
+        {wrapped.badges.length >= 8 ? ' Show-off.' : wrapped.badges.length === 0 ? ' Next year’s yours.' : ''}
+      </p>
+      <div className="badge-grid">
+        {[...wrapped.badges, ...BADGES.filter((b) => !wrapped.badges.some((x) => x.id === b.id))].map((b) => {
+          const on = wrapped.badges.some((x) => x.id === b.id)
+          return (
+            <div key={b.id} className={`badge${on ? ' on' : ''}`} title={b.desc}>
+              <span className="badge-emoji">{on ? b.emoji : '🔒'}</span>
+              <b>{b.name}</b>
+              <span>{b.desc}</span>
+            </div>
+          )
+        })}
+      </div>
+    </Slide>,
+
+    <Slide kicker="Fun facts" key="facts">
+      {facts.length ? (
+        <ul className="facts">
+          {facts.map(([emoji, text]) => (
+            <li key={text}>
+              <span>{emoji}</span>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="lead">Not many facts yet. Make some noise on chain and come back next year.</p>
+      )}
+    </Slide>,
+
     <Slide kicker="Moments" key="moments">
       {moments.length ? (
         <ul className="moments">
@@ -280,10 +428,17 @@ export function Story({ wrapped, photo, onRestart }: Props) {
   const count = slides.length + 1
   const next = useCallback(() => setIndex((i) => Math.min(i + 1, count - 1)), [count])
   const prev = useCallback(() => setIndex((i) => Math.max(i - 1, 0)), [])
+  const onReveal = index === reveal
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') next()
+      // A focused button already reacts to Space and Enter; don't move twice.
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'A') return
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault()
+        next()
+      }
       if (e.key === 'ArrowLeft') prev()
     }
     window.addEventListener('keydown', onKey)
@@ -291,10 +446,24 @@ export function Story({ wrapped, photo, onRestart }: Props) {
   }, [next, prev])
 
   const fileName = `sui-wrapped-${YEAR}-${archetype.id}.png`
-  const shareText = `My Sui Wrapped ${YEAR} is in 🌊\n\nI'm ${archetype.title}, ${tier.name} tier.\n${int(s.txCount)}${s.capped ? '+' : ''} transactions on @SuiNetwork this year.\n\nWhat did you get?`
+  const shareUrl = `${location.origin}/s/${shareCode(wrapped)}`
+  const topApp = favouriteApp(s)
+  const shareText = [
+    `My #SuiWrapped ${YEAR} is in 🌊`,
+    '',
+    `${archetype.emoji} ${archetype.title} · ${tier.name} tier`,
+    `⚡ ${int(s.txCount)}${s.capped ? '+' : ''} transactions · ${s.activeDays} active days`,
+    `🧩 ${s.distinctApps} app${s.distinctApps === 1 ? '' : 's'}${topApp && !topApp.startsWith('App 0x') ? ` · fave: ${topApp}` : ''}`,
+    ...(s.longestStreak > 1 ? [`🔥 ${s.longestStreak}-day streak`] : []),
+    `💎 Sui score ${wrapped.score}/100 · ${wrapped.badges.length} badges`,
+    '',
+    `What did you get on @SuiNetwork? 👇`,
+  ].join('\n')
 
   async function makeBlob(): Promise<Blob | null> {
     if (!cardRef.current) return null
+    // Safari often drops images on the first render; a warm-up pass fixes it.
+    if (isSafari()) await toBlob(cardRef.current, { pixelRatio: 1 }).catch(() => null)
     return toBlob(cardRef.current, { pixelRatio: 3, cacheBust: true })
   }
 
@@ -308,8 +477,10 @@ export function Story({ wrapped, photo, onRestart }: Props) {
       const a = document.createElement('a')
       a.href = url
       a.download = fileName
+      document.body.appendChild(a)
       a.click()
-      URL.revokeObjectURL(url)
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 4000)
       setNote('Card saved. Attach it to your post and show it off.')
     } catch {
       setNote("Couldn't create the image. A screenshot works too.")
@@ -318,23 +489,67 @@ export function Story({ wrapped, photo, onRestart }: Props) {
     }
   }
 
-  async function share() {
+  // Opens X right away (inside the click, so popup blockers allow it).
+  // The link in the post shows a preview of the card on X.
+  function shareOnX() {
+    const intent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`
+    const win = window.open(intent, '_blank')
+    if (win) win.opener = null
+    else location.href = intent
+    setNote('Your post includes a link that shows your card on X. Want the full image too? Use “Copy image”, then paste it into the post.')
+  }
+
+  // Phones: share the card image itself through the system share sheet.
+  async function shareImage() {
     setNote(null)
     try {
       const blob = await makeBlob()
-      const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null
-      if (file && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: shareText })
+      if (!blob) throw new Error('no image')
+      const file = new File([blob], fileName, { type: 'image/png' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: `${shareText}\n${shareUrl}` })
         return
       }
-    } catch {
-      // Fall through to the X intent below.
+      shareOnX()
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') setNote('Sharing didn’t work here. Try “Download card” instead.')
     }
-    window.open(`https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener')
-    setNote('Tip: download the card first, then attach it to your post on X.')
   }
 
-  const onReveal = index === reveal
+  async function copyImage() {
+    setNote(null)
+    try {
+      // Passing a promise keeps the click "active" in Safari while the image renders.
+      const png = makeBlob().then((b) => {
+        if (!b) throw new Error('no image')
+        return b
+      })
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+      setNote('Card copied. Paste it into your post with Ctrl+V (or ⌘V).')
+    } catch {
+      setNote('Your browser won’t copy images. Use “Download card” instead.')
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setNote('Link copied. Anyone who opens it sees your card and can make their own.')
+    } catch {
+      setNote(shareUrl)
+    }
+  }
+
+  function onTilt(e: PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== 'mouse') return
+    const r = e.currentTarget.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width
+    const y = (e.clientY - r.top) / r.height
+    setTilt({ rx: (0.5 - y) * 14, ry: (x - 0.5) * 16, mx: x * 100, my: y * 100 })
+  }
+
+  const canCopyImage = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
+  const touch = isTouch()
 
   return (
     <div className="story">
@@ -346,8 +561,19 @@ export function Story({ wrapped, photo, onRestart }: Props) {
 
       {onReveal ? (
         <div className="reveal">
+          <Confetti color={tier.color} />
           <div className="kicker">Your card is ready</div>
-          <Card ref={cardRef} wrapped={wrapped} photo={photo} art={art} />
+          <div
+            className="tilt"
+            onPointerMove={onTilt}
+            onPointerLeave={() => setTilt({ rx: 0, ry: 0, mx: 50, my: 30 })}
+            style={{ '--rx': `${tilt.rx}deg`, '--ry': `${tilt.ry}deg`, '--mx': `${tilt.mx}%`, '--my': `${tilt.my}%` } as CSSProperties}
+          >
+            <div className="tilt-inner">
+              <Card ref={cardRef} wrapped={wrapped} photo={photo} art={art} />
+              <div className="tilt-glare" />
+            </div>
+          </div>
           {wrapped.nfts.length > 0 && (
             <div className="art-picker glass">
               <span className="art-picker-label">Card art</span>
@@ -370,22 +596,30 @@ export function Story({ wrapped, photo, onRestart }: Props) {
           )}
           <div className="reveal-copy glass">
             <p className="reveal-title">
-              {archetype.title} <span style={{ color: tier.color }}>· {tier.name}</span>
+              {archetype.emoji} {archetype.title} <span style={{ color: tier.color }}>· {tier.name}</span>
             </p>
             <p className="lead">{archetype.blurb}</p>
             <p className="fine">
-              {tier.name}: {tier.depth} Your Sui score is {wrapped.score} out of 100.
+              {tier.name}: {tier.depth} Your Sui score is {wrapped.score} out of 100, with {wrapped.badges.length} badge
+              {wrapped.badges.length === 1 ? '' : 's'} unlocked.
             </p>
           </div>
           <div className="actions">
-            <button className="primary" onClick={download} disabled={saving}>
+            <button className="primary x-btn" onClick={shareOnX}>
+              <span aria-hidden="true">𝕏</span> Share on X
+            </button>
+            {touch && <button onClick={shareImage}>Share image</button>}
+            <button onClick={download} disabled={saving}>
               {saving ? 'Printing your card…' : 'Download card'}
             </button>
-            <button onClick={share}>Share on X</button>
-            <button className="ghost" onClick={prev}>Back</button>
-            <button className="ghost" onClick={onRestart}>Make another</button>
+            {canCopyImage && !touch && <button onClick={copyImage}>Copy image</button>}
+            <button onClick={copyLink}>Copy link</button>
           </div>
-          {note && <p className="fine">{note}</p>}
+          <div className="actions">
+            <button className="ghost" onClick={prev}>Back</button>
+            <button className="ghost" onClick={onRestart}>Check another wallet</button>
+          </div>
+          {note && <p className="fine note">{note}</p>}
         </div>
       ) : (
         <div className="tap-area" onClick={next}>

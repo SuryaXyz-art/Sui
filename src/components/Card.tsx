@@ -5,6 +5,7 @@ import type { Wrapped } from '../lib/wrapped'
 import type { Nft } from '../lib/nfts'
 import { cardNumber } from '../lib/archetypes'
 import { int, walletAgeShort } from '../lib/format'
+import { favouriteApp } from '../lib/stats'
 import { YEAR } from '../lib/config'
 
 export interface CardArt {
@@ -24,7 +25,7 @@ interface Props {
 export const Card = forwardRef<HTMLDivElement, Props>(function Card({ wrapped, photo, art }, ref) {
   const { archetype: a, tier, stats: s, score } = wrapped
   const style = { '--c1': a.colors[0], '--c2': a.colors[1], '--tier': tier.color } as CSSProperties
-  const topApp = s.topApps[0]?.name
+  const topApp = favouriteApp(s)
 
   return (
     <div className="card-frame" ref={ref} style={style}>
@@ -66,6 +67,17 @@ export const Card = forwardRef<HTMLDivElement, Props>(function Card({ wrapped, p
         <div className="card-name">{wrapped.displayName}</div>
         <div className="card-title">{a.title}</div>
         <div className="card-tagline">{a.tagline}</div>
+
+        {wrapped.badges.length > 0 && (
+          <div className="card-badges">
+            {wrapped.badges.slice(0, 8).map((b) => (
+              <span key={b.id} title={b.name}>
+                {b.emoji}
+              </span>
+            ))}
+            {wrapped.badges.length > 8 && <span className="more">+{wrapped.badges.length - 8}</span>}
+          </div>
+        )}
 
         <div className="card-stats">
           <div>

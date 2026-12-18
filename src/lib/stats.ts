@@ -30,7 +30,13 @@ export interface WrappedStats {
   busiestDay: { date: string; count: number } | null
   monthly: number[]
   hourly: number[]
+  weekdays: number[] // Sunday first, local time
   nightOwlShare: number
+  earlyBirdShare: number
+  weekendShare: number
+  firstMove: { time: number; app: string | null } | null
+  lastMove: number | null
+  longestBreak: number // days between two active days
   gasSui: number
   gasUsd: number | null
   avgGasSui: number
@@ -39,6 +45,7 @@ export interface WrappedStats {
   topApps: NamedCount[]
   distinctApps: number
   categories: Record<AppCategory, number>
+  transferTxs: number // transactions that called no app
   topTokens: NamedCount[]
   distinctTokens: number
   btcTxs: number
@@ -62,6 +69,14 @@ const dayKey = (t: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// Most days in a row without a transaction, between two active days.
+function longestGap(days: string[]): number {
+  const t = [...days].sort().map((d) => Date.parse(d + 'T12:00:00'))
+  let best = 0
+  for (let i = 1; i < t.length; i++) best = Math.max(best, Math.round((t[i] - t[i - 1]) / 86_400_000) - 1)
+  return best
+}
+
 function longestRun(days: string[]): number {
   const sorted = [...days].sort()
   let best = 0
@@ -74,6 +89,11 @@ function longestRun(days: string[]): number {
     prev = t
   }
   return best
+}
+
+// The most-used app with a real name, falling back to the most-used one.
+export function favouriteApp(s: { topApps: NamedCount[] }): string | null {
+  return (s.topApps.find((a) => !a.name.startsWith('App 0x')) ?? s.topApps[0])?.name ?? null
 }
 
 export function packagesAndCoins(wallets: WalletData[]): { packages: string[]; coinTypes: string[] } {
@@ -97,6 +117,9 @@ export function computeStats(wallets: WalletData[], labels: LabelData): WrappedS
 
   const monthly = new Array(12).fill(0)
   const hourly = new Array(24).fill(0)
+  const weekdays = new Array(7).fill(0)
+  let firstMove: { time: number; app: string | null } | null = null
+  let lastMove: number | null = null
   const perDay = new Map<string, number>()
   const appCounts = new Map<string, number>()
   const tokenCounts = new Map<string, number>()
@@ -108,6 +131,7 @@ export function computeStats(wallets: WalletData[], labels: LabelData): WrappedS
   let failed = 0
   let btcTxs = 0
   let walrusTxs = 0
+  let appTxs = 0
   let deepbookTxs = 0
   let published = 0
   let upgraded = 0
@@ -132,8 +156,10 @@ export function computeStats(wallets: WalletData[], labels: LabelData): WrappedS
 
   for (const tx of unique) {
     const d = new Date(tx.timestamp)
-    monthly[d.getMonth()]++
+    // The year filter is UTC, so months are too; hours and weekdays are local.
+    monthly[d.getUTCMonth()]++
     hourly[d.getHours()]++
+    weekdays[d.getDay()]++
     const key = dayKey(tx.timestamp)
     perDay.set(key, (perDay.get(key) ?? 0) + 1)
     gasMist += tx.gasMist
@@ -153,7 +179,12 @@ export function computeStats(wallets: WalletData[], labels: LabelData): WrappedS
       // A call such as register_blob marks Walrus even inside another app's package.
       catsInTx.add(categoryFromCall(c.module, c.fn) === 'walrus' ? 'walrus' : label.category)
     }
-    if (primary) appCounts.set(primary, (appCounts.get(primary) ?? 0) + 1)
+    if (primary) {
+      appCounts.set(primary, (appCounts.get(primary) ?? 0) + 1)
+      appTxs++
+    }
+    if (!firstMove || tx.timestamp < firstMove.time) firstMove = { time: tx.timestamp, app: primary }
+    if (lastMove === null || tx.timestamp > lastMove) lastMove = tx.timestamp
     for (const c of catsInTx) categories[c]++
     if (catsInTx.has('walrus')) walrusTxs++
     if (catsInTx.has('deepbook')) deepbookTxs++
@@ -200,7 +231,9 @@ export function computeStats(wallets: WalletData[], labels: LabelData): WrappedS
     .map((w) => w.testnetFirstTx)
     .filter((t): t is number => t !== null)
     .sort((a, b) => a - b)[0]
-  const night = hourly.slice(0, 5).reduce((a, b) => a + b, 0)
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+  const night = sum(hourly.slice(0, 5))
+  const share = (n: number) => (unique.length ? n / unique.length : 0)
 
   return {
     addresses: wallets.map((w) => w.address),
@@ -216,7 +249,13 @@ export function computeStats(wallets: WalletData[], labels: LabelData): WrappedS
     busiestDay: busiest ? { date: busiest[0], count: busiest[1] } : null,
     monthly,
     hourly,
-    nightOwlShare: unique.length ? night / unique.length : 0,
+    weekdays,
+    nightOwlShare: share(night),
+    earlyBirdShare: share(sum(hourly.slice(5, 9))),
+    weekendShare: share(weekdays[0] + weekdays[6]),
+    firstMove,
+    lastMove,
+    longestBreak: longestGap([...perDay.keys()]),
     gasSui,
     gasUsd: price !== null ? gasSui * price : null,
     avgGasSui: unique.length ? gasSui / unique.length : 0,
@@ -225,6 +264,7 @@ export function computeStats(wallets: WalletData[], labels: LabelData): WrappedS
     topApps: top(appCounts, 5),
     distinctApps: appCounts.size,
     categories,
+    transferTxs: unique.length - appTxs,
     topTokens: top(tokenCounts, 5),
     distinctTokens: tokenCounts.size,
     btcTxs,

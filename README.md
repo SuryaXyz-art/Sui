@@ -46,11 +46,15 @@ No wallet connection. No sign-in. No backend.
 | ⛽ **Gas** | Total gas paid in 2026 and the average per transaction. |
 | 🧩 **Top apps** | Your most-used apps, named through the Sui Move Registry. |
 | 🪙 **Tokens** | Most-used tokens and an estimate of SUI and stablecoins moved. |
+| 🎭 **Sui personality** | Swapper, Banker, Degen, Archivist…: what your transactions actually did, in percentages. |
+| 🏅 **19 badges** | OG, On Fire, Speedrunner, Collector, Gas Saver, Night Shift and more, shown on your card. |
+| 🎬 **Fun facts** | Your first move of the year, gas in coffees, longest break, favourite weekday. |
 | ⏳ **Wallet age** | Separate ages for **mainnet** and **testnet**, from the first transaction on each. |
 | 🖼️ **Your NFTs** | NFTs from the wallet and its kiosks. Your favourite goes on the card, and you can switch it. |
 | ✨ **Moments** | SuiNS name, Bitcoin on Sui (hBTC and others), Walrus storage, DeepBook trades, Move packages published. |
 | 🃏 **Trading card** | One of 12 card types and 5 tiers, with a 0–100 Sui score. |
-| 📤 **Share** | Download the card as a sharp 1200×1680 PNG, or post to X. |
+| 📤 **Share** | One click opens X with your stats and a link that previews your card. Copy the image, download a 1200×1680 PNG, or use your phone's share sheet. |
+| 🔗 **Share links** | Friends who open your link see your card and can make their own in one click. |
 | 🔒 **Private** | Everything runs in your browser. Your picture never leaves your device. |
 
 ## Screenshots
@@ -73,6 +77,25 @@ No wallet connection. No sign-in. No backend.
     <td align="center"><b>Intro</b></td>
   </tr>
 </table>
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/slide-personality.png" alt="Sui personality slide" /></td>
+    <td width="33%"><img src="docs/screenshots/slide-badges.png" alt="Badges slide" /></td>
+    <td width="33%"><img src="docs/screenshots/slide-facts.png" alt="Fun facts slide" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Your Sui personality</b></td>
+    <td align="center"><b>19 badges to unlock</b></td>
+    <td align="center"><b>Fun facts</b></td>
+  </tr>
+</table>
+
+### Sharing on X
+
+Every share links to `suiwrapped.vercel.app/s/…`. X shows this preview of your card, and anyone who clicks lands on your card with a button to make their own.
+
+<img src="docs/screenshots/share-preview.png" alt="Preview image shown on X" width="100%" />
 
 ### The cards
 
@@ -133,6 +156,7 @@ Open http://localhost:5173 and paste a wallet address or SuiNS name.
 | `npm run build` | Type-check and build a static site into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Lint with oxlint |
+| `vercel dev` | Run the app together with the share-preview functions |
 
 ### Deploy
 
@@ -163,6 +187,8 @@ Live at **https://suiwrapped.vercel.app**, deployed on Vercel. Every push to `ma
 - **App names**: Move Registry reverse lookup for each package called. Unnamed packages show a short address.
 - **NFTs**: Display metadata of objects the wallet owns, plus items inside kiosks it owns.
 - **Card image**: rendered with `html-to-image` at 3× scale. NFT art is loaded as a data URL so it's included in the download.
+- **Share links**: the card's summary (name, type, tier, key stats, badges) is packed into the link itself, `/s/<code>`. A Vercel Edge Function (`api/share.ts`) serves the preview tags X reads and sends visitors on to the app. Another (`api/og.ts`) draws the 1200×630 preview image with `@vercel/og`. No database, and the chain is never queried for a preview.
+- **Wallet links**: `?w=name.sui` opens that wallet's Wrapped directly.
 
 Data sources (all public, called from the browser):
 
@@ -176,6 +202,9 @@ Data sources (all public, called from the browser):
 ## Project structure
 
 ```
+├── api/
+│   ├── og.ts                Preview image for share links (Edge Function)
+│   └── share.ts             Share link page with preview tags (Edge Function)
 ├── docs/screenshots/        README images
 ├── public/brand/            Official Sui logo files (unmodified)
 ├── src/
@@ -188,6 +217,9 @@ Data sources (all public, called from the browser):
 │   │   ├── Glyph.tsx        Card type icons
 │   │   └── Ocean.tsx        Animated background
 │   └── lib/
+│       ├── cardInfo.ts      Card types, tiers and badges (shared with /api)
+│       ├── badges.ts        Badge rules
+│       ├── share.ts         Share-link encoding (shared with /api)
 │       ├── config.ts        Endpoints, 2026 month checkpoints, limits
 │       ├── gql.ts           Throttled GraphQL client with retries
 │       ├── fetchWallet.ts   SuiNS lookup, transactions, wallet age

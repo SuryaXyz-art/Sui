@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import './App.css'
 import { buildWrapped, splitInputs, type Wrapped } from './lib/wrapped'
 import { Story } from './components/Story'
@@ -7,6 +7,8 @@ import { SuiDroplet, SuiLogo } from './components/Brand'
 import { Ocean } from './components/Ocean'
 import { TIERS } from './lib/archetypes'
 import { MAX_WALLETS, YEAR } from './lib/config'
+import { ARCHETYPES } from './lib/cardInfo'
+import { decodeShare, type SharePayload } from './lib/share'
 
 type View =
   | { kind: 'form'; error?: string }
@@ -37,6 +39,41 @@ const CARD_TYPES: Array<{ glyph: Parameters<typeof Glyph>[0]['kind']; name: stri
   { glyph: 'ghost', name: 'Ghost' },
 ]
 
+// Turns network and GraphQL errors into something a person can act on.
+function friendlyError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err)
+  if (/^(Couldn't find|Add at least)/.test(message)) return message
+  if (/429|rate.?limit|too many/i.test(message)) return 'The Sui network is busy right now. Give it a minute and try again.'
+  if (/failed to fetch|networkerror|load failed|HTTP 5\d\d|timeout|timed out/i.test(message))
+    return 'Couldn’t reach the Sui network. Check your connection and try again.'
+  return 'Something went wrong while reading the chain. Please try again in a moment.'
+}
+
+function SharedBanner({ code, p, onOpen, onMine }: { code: string; p: SharePayload; onOpen: (w: string) => void; onMine: () => void }) {
+  const a = ARCHETYPES[p.a] ?? ARCHETYPES.regular
+  const tier = TIERS[p.t] ?? TIERS[0]
+  const [imgOk, setImgOk] = useState(true)
+  return (
+    <section className="shared glass">
+      <div className="shared-text">
+        <span className="kicker">Shared with you</span>
+        <h2>
+          {p.n} is {a.emoji} {a.title} <span style={{ color: tier.color }}>· {tier.name}</span>
+        </h2>
+        <p className="lead">
+          {p.x.toLocaleString('en-US')}
+          {p.c ? '+' : ''} transactions, {p.d} active days and a Sui score of {p.s}. Think you can beat it?
+        </p>
+        <div className="actions left">
+          <button className="primary" onClick={onMine}>Make mine</button>
+          {p.w && <button onClick={() => onOpen(p.w!)}>See {p.n.length > 18 ? 'their' : `${p.n}’s`} full Wrapped</button>}
+        </div>
+      </div>
+      {imgOk && <img className="shared-img" src={`/api/og?d=${code}`} alt={`${p.n}'s Sui Wrapped card`} onError={() => setImgOk(false)} />}
+    </section>
+  )
+}
+
 function Header() {
   return (
     <header className="topbar">
@@ -54,23 +91,53 @@ export default function App() {
   const [wallets, setWallets] = useState('')
   const [name, setName] = useState('')
   const [photo, setPhoto] = useState<string | null>(null)
+  const walletBox = useRef<HTMLTextAreaElement>(null)
+  // A share link (?s=) shows the sharer's card; ?w= opens a wallet directly.
+  const [shared] = useState(() => {
+    const code = new URLSearchParams(location.search).get('s')
+    const p = decodeShare(code)
+    return p && code ? { code, p } : null
+  })
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    const inputs = splitInputs(wallets)
+  async function run(inputs: string[], displayName: string) {
     if (!inputs.length) {
       setView({ kind: 'form', error: 'Add a wallet address or SuiNS name first.' })
       return
     }
     setView({ kind: 'loading', done: 0, total: 1 })
     try {
-      const wrapped = await buildWrapped(inputs, name, (done, total) => setView({ kind: 'loading', done, total }))
+      const wrapped = await buildWrapped(inputs, displayName, (done, total) => setView({ kind: 'loading', done, total }))
       setView({ kind: 'story', wrapped })
+      window.scrollTo(0, 0)
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      setView({ kind: 'form', error: message })
+      setView({ kind: 'form', error: friendlyError(err) })
     }
   }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    run(splitInputs(wallets), name)
+  }
+
+  function openWallet(w: string) {
+    setWallets(w)
+    run([w], '')
+  }
+
+  function focusForm() {
+    walletBox.current?.focus()
+    walletBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  const autoRan = useRef(false)
+  useEffect(() => {
+    if (autoRan.current) return
+    autoRan.current = true
+    const w = new URLSearchParams(location.search).get('w')
+    if (w && /^[\w.@-]{1,80}$/.test(w)) openWallet(w)
+    // Runs once on load; openWallet is stable enough for that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function pickPhoto(file: File | undefined) {
     if (!file) return
@@ -82,7 +149,16 @@ export default function App() {
 
   let content
   if (view.kind === 'story') {
-    content = <Story wrapped={view.wrapped} photo={photo} onRestart={() => setView({ kind: 'form' })} />
+    content = (
+      <Story
+        wrapped={view.wrapped}
+        photo={photo}
+        onRestart={() => {
+          setView({ kind: 'form' })
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
   } else if (view.kind === 'loading') {
     const pct = Math.round((view.done / view.total) * 100)
     const line = LOADING_LINES[Math.min(LOADING_LINES.length - 1, Math.floor((pct / 100) * LOADING_LINES.length))]
@@ -105,6 +181,8 @@ export default function App() {
   } else {
     const count = splitInputs(wallets).length
     content = (
+      <div className="landing-wrap">
+      {shared && <SharedBanner code={shared.code} p={shared.p} onOpen={openWallet} onMine={focusForm} />}
       <div className="landing">
         <section className="intro">
           <div className="eyebrow">
@@ -123,6 +201,7 @@ export default function App() {
             <label>
               <span>Wallets</span>
               <textarea
+                ref={walletBox}
                 value={wallets}
                 onChange={(e) => setWallets(e.target.value)}
                 placeholder={'0x… address, name.sui or @name\nAdd up to 3, one per line'}
@@ -191,6 +270,7 @@ export default function App() {
             </div>
           </div>
         </section>
+      </div>
       </div>
     )
   }
