@@ -2,8 +2,8 @@
 // Drawn from the share link alone, so it never queries the chain.
 import { ImageResponse } from '@vercel/og'
 import type { ReactElement } from 'react'
-import { ARCHETYPES, BADGE_BY_ID, TIERS } from '../src/lib/cardInfo'
-import { ageShort, decodeShare } from '../src/lib/share'
+import { ARCHETYPES, BADGE_BY_ID, TIERS } from '../src/lib/cardInfo.js'
+import { ageShort, decodeShare } from '../src/lib/share.js'
 
 // Runs as a Node.js function: the image library is over the 1 MB Edge limit.
 
