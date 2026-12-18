@@ -41,21 +41,23 @@ No wallet connection. No sign-in. No backend.
 
 | | |
 | --- | --- |
-| 🔍 **Any wallet** | Paste up to 3 addresses, `name.sui` or `@name` (SuiNS). They're combined into one year. |
-| 📈 **Your year in numbers** | Transactions, active days, busiest month and day, longest streak, peak hour. |
-| ⛽ **Gas** | Total gas paid in 2026 and the average per transaction. |
-| 🧩 **Top apps** | Your most-used apps, named through the Sui Move Registry. |
-| 🪙 **Tokens** | Most-used tokens and an estimate of SUI and stablecoins moved. |
-| 🎭 **Sui personality** | Swapper, Banker, Degen, Archivist…: what your transactions actually did, in percentages. |
-| 🏅 **19 badges** | OG, On Fire, Speedrunner, Collector, Gas Saver, Night Shift and more, shown on your card. |
-| 🎬 **Fun facts** | Your first move of the year, gas in coffees, longest break, favourite weekday. |
-| ⏳ **Wallet age** | Separate ages for **mainnet** and **testnet**, from the first transaction on each. |
-| 🖼️ **Your NFTs** | NFTs from the wallet and its kiosks. Your favourite goes on the card, and you can switch it. |
-| ✨ **Moments** | SuiNS name, Bitcoin on Sui (hBTC and others), Walrus storage, DeepBook trades, Move packages published. |
-| 🃏 **Trading card** | One of 12 card types and 5 tiers, with a 0–100 Sui score. |
-| 📤 **Share** | One click opens X with your stats and a link that previews your card. Copy the image, download a 1200×1680 PNG, or use your phone's share sheet. |
-| 🔗 **Share links** | Friends who open your link see your card and can make their own in one click. |
-| 🔒 **Private** | Everything runs in your browser. Your picture never leaves your device. |
+| **Any wallet** | Paste up to 3 addresses, `name.sui` or `@name` (SuiNS). They're combined into one year. |
+| **Your year in numbers** | Transactions, active days, busiest month and day, longest streak, peak hour. |
+| **Gas** | Total gas paid in 2026 and the average per transaction. |
+| **Top apps** | Your most-used apps, named through the Sui Move Registry. |
+| **Tokens** | Most-used tokens and an estimate of SUI and stablecoins moved. |
+| **Sui personality** | Swapper, Banker, Perps trader, Archivist…: what your transactions actually did, in percentages. |
+| **19 badges** | OG, On Fire, Speedrunner, Collector, Gas Saver, Night Shift and more, shown on your card. |
+| **Fun facts** | Your first move of the year, gas in coffees, longest break, favourite weekday. |
+| **A thank-you** | A personal thank-you slide that celebrates what stood out in your year. |
+| **Wallet age** | Separate ages for **mainnet** and **testnet**, from the first transaction on each. |
+| **Your NFTs** | NFTs from the wallet and its kiosks. Your favourite goes on the card, and you can switch it. |
+| **Moments** | SuiNS name, Bitcoin on Sui (hBTC and others), Walrus storage, DeepBook trades, Move packages published. |
+| **Trading card** | One of 12 card types and 5 tiers, with a 0–100 Sui score. |
+| **Share** | One click opens X with your stats and a link that previews your card. Copy the image, download a 1200×1680 PNG, or use your phone's share sheet. |
+| **Share links** | Short links (about 70 characters). Friends who open one see your card and can make their own in one click. |
+| **Clean design** | Custom line icons throughout, easy navigation: tap, swipe, arrow keys, jump to any slide, or skip straight to your card. |
+| **Private** | Everything runs in your browser. Your picture never leaves your device. |
 
 ## Screenshots
 
@@ -91,6 +93,15 @@ No wallet connection. No sign-in. No backend.
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="100%"><img src="docs/screenshots/slide-thanks.png" alt="Thank-you slide" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>A thank-you, written from your own year</b></td>
+  </tr>
+</table>
+
 ### Sharing on X
 
 Every share links to `suiwrapped.vercel.app/s/…`. X shows this preview of your card, and anyone who clicks lands on your card with a button to make their own.
@@ -120,18 +131,18 @@ The first rule that matches picks your card.
 
 | Card | Earned by |
 | --- | --- |
-| 🧱 **The Architect** | Publishing or upgrading a Move package |
-| ⚙️ **The Machine** | 3,000+ transactions, or 60+ a day on active days |
-| 🐋 **The Whale** | About $100K+ moved in SUI and stablecoins |
-| ₿ **The Bitcoin Pioneer** | Using hBTC or other Bitcoin on Sui |
-| 📖 **The Orderbook Sniper** | 10+ DeepBook transactions |
-| 📦 **The Storage Keeper** | Storing data on Walrus |
-| 🏦 **The Yield Farmer** | Mostly lending and borrowing |
-| 🔁 **The Alchemist** | 20+ swaps and trades |
-| 🌙 **The Night Owl** | 35%+ of transactions between midnight and 5 am |
-| 🧭 **The Explorer** | 10+ different apps |
-| 💧 **The Regular** | Steady activity all year |
-| 👻 **The Ghost** | A quiet year |
+| **The Architect** | Publishing or upgrading a Move package |
+| **The Machine** | 3,000+ transactions, or 60+ a day on active days |
+| **The Whale** | About $100K+ moved in SUI and stablecoins |
+| **The Bitcoin Pioneer** | Using hBTC or other Bitcoin on Sui |
+| **The Orderbook Sniper** | 10+ DeepBook transactions |
+| **The Storage Keeper** | Storing data on Walrus |
+| **The Yield Farmer** | Mostly lending and borrowing |
+| **The Alchemist** | 20+ swaps and trades |
+| **The Night Owl** | 35%+ of transactions between midnight and 5 am |
+| **The Explorer** | 10+ different apps |
+| **The Regular** | Steady activity all year |
+| **The Ghost** | A quiet year |
 
 **Tiers** come from the Sui score (activity, number of apps, consistency, value moved, wallet age and building):
 
@@ -187,7 +198,7 @@ Live at **https://suiwrapped.vercel.app**, deployed on Vercel. Every push to `ma
 - **App names**: Move Registry reverse lookup for each package called. Unnamed packages show a short address.
 - **NFTs**: Display metadata of objects the wallet owns, plus items inside kiosks it owns.
 - **Card image**: rendered with `html-to-image` at 3× scale. NFT art is loaded as a data URL so it's included in the download.
-- **Share links**: the card's summary (name, type, tier, key stats, badges) is packed into the link itself, `/s/<code>`. A Vercel Edge Function (`api/share.ts`) serves the preview tags X reads and sends visitors on to the app. Another (`api/og.ts`) draws the 1200×630 preview image with `@vercel/og`. No database, and the chain is never queried for a preview.
+- **Share links**: the card's summary (name, type, tier, key stats, badges) is packed into a few bytes inside the link itself, `/s/<code>`, so links stay short. A Vercel Edge Function (`api/share.ts`) serves the preview tags X reads and sends visitors on to the app. A Node.js function (`api/og.ts`) draws the 1200×630 preview image with `@vercel/og`. No database, and the chain is never queried for a preview.
 - **Wallet links**: `?w=name.sui` opens that wallet's Wrapped directly.
 
 Data sources (all public, called from the browser):
@@ -203,7 +214,7 @@ Data sources (all public, called from the browser):
 
 ```
 ├── api/
-│   ├── og.ts                Preview image for share links (Edge Function)
+│   ├── og.ts                Preview image for share links (Node.js function)
 │   └── share.ts             Share link page with preview tags (Edge Function)
 ├── docs/screenshots/        README images
 ├── public/brand/            Official Sui logo files (unmodified)
@@ -214,10 +225,11 @@ Data sources (all public, called from the browser):
 │   │   ├── Story.tsx        Slides, card reveal, card art picker, share
 │   │   ├── Card.tsx         The shareable trading card
 │   │   ├── Brand.tsx        Sui logo components
-│   │   ├── Glyph.tsx        Card type icons
+│   │   ├── Glyph.tsx        Card type glyphs and UI icons
 │   │   └── Ocean.tsx        Animated background
 │   └── lib/
 │       ├── cardInfo.ts      Card types, tiers and badges (shared with /api)
+│       ├── icons.ts         Line icon artwork (shared with /api)
 │       ├── badges.ts        Badge rules
 │       ├── share.ts         Share-link encoding (shared with /api)
 │       ├── config.ts        Endpoints, 2026 month checkpoints, limits

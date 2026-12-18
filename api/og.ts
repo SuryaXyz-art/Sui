@@ -4,6 +4,7 @@ import { ImageResponse } from '@vercel/og'
 import type { ReactElement } from 'react'
 import { ARCHETYPES, BADGE_BY_ID, TIERS } from '../src/lib/cardInfo.js'
 import { ageShort, decodeShare } from '../src/lib/share.js'
+import { GLYPHS, ICONS } from '../src/lib/icons.js'
 
 // Runs as a Node.js function: the image library is over the 1 MB Edge limit.
 
@@ -28,6 +29,28 @@ const droplet = (height: number): Node => ({
 })
 
 const int = (n: number) => n.toLocaleString('en-US')
+
+// A stroked line icon, the same artwork the app uses.
+const lineIcon = (d: string, grid: number, size: number, color: string, stroke: number): Node => ({
+  type: 'svg',
+  props: {
+    width: size,
+    height: size,
+    viewBox: `0 0 ${grid} ${grid}`,
+    fill: 'none',
+    children: [{ type: 'path', props: { d, stroke: color, strokeWidth: stroke, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } }],
+  },
+})
+
+const badgeChip = (d: string, accent: string): Node =>
+  h(
+    'div',
+    {
+      display: 'flex', alignItems: 'center', justifyContent: 'center', width: 52, height: 52, marginRight: 12,
+      borderRadius: 14, background: 'rgba(255,255,255,0.1)', border: `2px solid ${accent}`,
+    },
+    lineIcon(d, 24, 28, '#ffffff', 1.8),
+  )
 
 function stat(value: string, label: string, accent?: string): Node {
   return h(
@@ -80,8 +103,12 @@ export async function GET(req: Request): Promise<Response> {
         p.b.length
           ? h(
               'div',
-              { display: 'flex', marginTop: 24, fontSize: 38 },
-              ...p.b.slice(0, 7).map((id) => h('div', { marginRight: 16 }, BADGE_BY_ID[id]?.emoji ?? '')),
+              { display: 'flex', marginTop: 26 },
+              ...p.b
+                .slice(0, 8)
+                .map((id) => BADGE_BY_ID[id])
+                .filter(Boolean)
+                .map((b) => badgeChip(ICONS[b.icon], 'rgba(255,255,255,0.22)')),
             )
           : null,
       )
@@ -139,7 +166,16 @@ export async function GET(req: Request): Promise<Response> {
         droplet(40),
         h('div', { fontFamily: 'DM Mono', fontSize: 24, letterSpacing: 5, marginLeft: 16 }, 'SUI WRAPPED 2026'),
       ),
-      p ? h('div', { display: 'flex', fontSize: 46 }, a.emoji) : null,
+      p
+        ? h(
+            'div',
+            {
+              display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, height: 64, borderRadius: 32,
+              background: 'rgba(255,255,255,0.12)', border: `2px solid ${tier.color}`,
+            },
+            lineIcon(GLYPHS[a.glyph], 100, 40, '#ffffff', 5),
+          )
+        : null,
     ),
     h('div', { display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: 1072, height: 452 }, left, right),
     h(
@@ -153,7 +189,6 @@ export async function GET(req: Request): Promise<Response> {
   return new ImageResponse(tree as unknown as ReactElement, {
     width: 1200,
     height: 630,
-    emoji: 'twemoji',
     fonts: [
       { name: 'Inter Tight', data: regular, weight: 400, style: 'normal' },
       { name: 'Inter Tight', data: bold, weight: 700, style: 'normal' },

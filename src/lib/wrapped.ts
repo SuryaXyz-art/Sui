@@ -26,7 +26,6 @@ export interface Wrapped {
 export function shareCode(w: Wrapped): string {
   const s = w.stats
   return encodeShare({
-    v: 1,
     n: w.displayName,
     a: w.archetype.id,
     t: w.tier.rank,

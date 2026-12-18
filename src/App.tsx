@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import './App.css'
 import { buildWrapped, splitInputs, type Wrapped } from './lib/wrapped'
 import { Story } from './components/Story'
-import { Glyph } from './components/Glyph'
+import { Glyph, Icon } from './components/Glyph'
 import { SuiDroplet, SuiLogo } from './components/Brand'
 import { Ocean } from './components/Ocean'
 import { TIERS } from './lib/archetypes'
@@ -58,7 +58,10 @@ function SharedBanner({ code, p, onOpen, onMine }: { code: string; p: SharePaylo
       <div className="shared-text">
         <span className="kicker">Shared with you</span>
         <h2>
-          {p.n} is {a.emoji} {a.title} <span style={{ color: tier.color }}>· {tier.name}</span>
+          <span className="shared-glyph">
+            <Glyph kind={a.glyph} size={30} color={tier.color} />
+          </span>
+          {p.n} is {a.title} <span style={{ color: tier.color }}>· {tier.name}</span>
         </h2>
         <p className="lead">
           {p.x.toLocaleString('en-US')}
@@ -179,7 +182,10 @@ export default function App() {
       </div>
     )
   } else {
-    const count = splitInputs(wallets).length
+    const entries = splitInputs(wallets)
+    const count = entries.length
+    // Spot typos while typing: an entry must look like an address or a name.
+    const bad = entries.filter((w) => !/^0x[0-9a-fA-F]{1,64}$/.test(w) && !/^@?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*(\.sui)?$/.test(w))
     content = (
       <div className="landing-wrap">
       {shared && <SharedBanner code={shared.code} p={shared.p} onOpen={openWallet} onMine={focusForm} />}
@@ -207,7 +213,16 @@ export default function App() {
                 placeholder={'0x… address, name.sui or @name\nAdd up to 3, one per line'}
                 rows={3}
               />
+              {bad.length > 0 && <em className="warn">“{bad[0].slice(0, 24)}” doesn’t look like a Sui address or name.</em>}
               {count > MAX_WALLETS && <em className="warn">Only the first {MAX_WALLETS} will be used.</em>}
+              {count === 0 && (
+                <span className="try-row">
+                  No wallet handy?{' '}
+                  <button type="button" className="link-btn" onClick={() => setWallets('evan.sui')}>
+                    Try evan.sui
+                  </button>
+                </span>
+              )}
             </label>
 
             <div className="form-row">
@@ -225,11 +240,29 @@ export default function App() {
             </div>
 
             {view.error && <p className="error">{view.error}</p>}
-            <button className="primary big-btn" type="submit">
-              Make my Wrapped
+            <button className="primary big-btn" type="submit" disabled={count === 0}>
+              Make my Wrapped <Icon name="arrowRight" size={20} />
             </button>
             <p className="fine center">No wallet connection. No sign-in. Your picture never leaves this device.</p>
           </form>
+
+          <ol className="steps">
+            <li>
+              <span className="step-icon"><Icon name="search" size={18} /></span>
+              <b>Paste a wallet</b>
+              <span>An address or a SuiNS name. Nothing to connect or sign.</span>
+            </li>
+            <li>
+              <span className="step-icon"><Icon name="sparkle" size={18} /></span>
+              <b>Relive your year</b>
+              <span>Your stats, apps, badges and fun facts, slide by slide.</span>
+            </li>
+            <li>
+              <span className="step-icon"><Icon name="share" size={18} /></span>
+              <b>Share your card</b>
+              <span>Post it on X with a link friends can open.</span>
+            </li>
+          </ol>
         </section>
 
         <section className="showcase">

@@ -1,5 +1,5 @@
 import { forwardRef, type CSSProperties } from 'react'
-import { Glyph } from './Glyph'
+import { Glyph, Icon } from './Glyph'
 import { SuiDroplet } from './Brand'
 import type { Wrapped } from '../lib/wrapped'
 import type { Nft } from '../lib/nfts'
@@ -72,7 +72,7 @@ export const Card = forwardRef<HTMLDivElement, Props>(function Card({ wrapped, p
           <div className="card-badges">
             {wrapped.badges.slice(0, 8).map((b) => (
               <span key={b.id} title={b.name}>
-                {b.emoji}
+                <Icon name={b.icon} size={16} color="#fff" />
               </span>
             ))}
             {wrapped.badges.length > 8 && <span className="more">+{wrapped.badges.length - 8}</span>}

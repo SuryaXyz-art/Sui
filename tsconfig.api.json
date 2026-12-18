@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["api", "src/lib/cardInfo.ts", "src/lib/share.ts"]
+  "include": ["api", "src/lib/cardInfo.ts", "src/lib/share.ts", "src/lib/icons.ts"]
 }
