@@ -146,7 +146,7 @@ export async function GET(req: Request): Promise<Response> {
       'div',
       { display: 'flex', flexDirection: 'row', justifyContent: 'space-between', width: 1072, height: 30, fontFamily: 'DM Mono', fontSize: 21, color: 'rgba(255,255,255,0.6)' },
       h('div', { display: 'flex' }, `Get yours at ${host}`),
-      h('div', { display: 'flex' }, 'Community-made · not affiliated with Sui Foundation'),
+      h('div', { display: 'flex' }, 'Not affiliated with Sui Foundation'),
     ),
   )
 
