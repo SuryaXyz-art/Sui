@@ -8,14 +8,14 @@
 
 No wallet connection. No sign-in. No backend.
 
-### [▶ Try it live: sui-wrapped-opal.vercel.app](https://sui-wrapped-opal.vercel.app)
+### [▶ Try it live: suiwrapped.vercel.app](https://suiwrapped.vercel.app)
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Sui](https://img.shields.io/badge/Sui-Mainnet%20%2B%20Testnet-298DFF)
 ![License](https://img.shields.io/badge/License-MIT-green)
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?logo=vercel&logoColor=white)](https://sui-wrapped-opal.vercel.app)
+[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?logo=vercel&logoColor=white)](https://suiwrapped.vercel.app)
 
 <img src="docs/screenshots/landing.png" alt="Sui Wrapped landing page" width="100%" />
 
@@ -136,7 +136,7 @@ Open http://localhost:5173 and paste a wallet address or SuiNS name.
 
 ### Deploy
 
-Live at **https://sui-wrapped-opal.vercel.app**, deployed on Vercel. Every push to `main` redeploys automatically.
+Live at **https://suiwrapped.vercel.app**, deployed on Vercel. Every push to `main` redeploys automatically.
 
 `npm run build` produces a fully static site in `dist/`. Host it anywhere: Vercel, Netlify, Cloudflare Pages, GitHub Pages or Walrus Sites. No environment variables or API keys are needed.
 
