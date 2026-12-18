@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { ARCHETYPES, BADGE_BY_ID, TIERS } from '../src/lib/cardInfo'
 import { ageShort, decodeShare } from '../src/lib/share'
 
-export const config = { runtime: 'edge' }
+// Runs as a Node.js function: the image library is over the 1 MB Edge limit.
 
 type Style = Record<string, string | number>
 type Node = { type: string; props: Record<string, unknown> } | string | null
@@ -43,7 +43,7 @@ function stat(value: string, label: string, accent?: string): Node {
   )
 }
 
-export default async function handler(req: Request): Promise<Response> {
+export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url)
   const p = decodeShare(url.searchParams.get('d'))
   const font = (file: string) => fetch(`${url.origin}/og/${file}`).then((r) => r.arrayBuffer())
