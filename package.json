@@ -1,0 +1,54 @@
+{
+  "name": "sui-wrapped",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Your 2026 on Sui, wrapped: a year-in-review and shareable trading card for any Sui wallet.",
+  "type": "module",
+  "license": "MIT",
+  "author": "SuryaXyz-art",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SuryaXyz-art/Sui.git"
+  },
+  "homepage": "https://github.com/SuryaXyz-art/Sui#readme",
+  "bugs": {
+    "url": "https://github.com/SuryaXyz-art/Sui/issues"
+  },
+  "keywords": [
+    "sui",
+    "sui-network",
+    "wrapped",
+    "year-in-review",
+    "web3",
+    "nft",
+    "walrus",
+    "deepbook",
+    "react",
+    "vite"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/dm-mono": "^5.3.1",
+    "@fontsource/inter-tight": "^5.3.1",
+    "html-to-image": "^1.11.13",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}

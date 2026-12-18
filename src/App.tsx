@@ -1,0 +1,210 @@
+import { useState, type FormEvent } from 'react'
+import './App.css'
+import { buildWrapped, splitInputs, type Wrapped } from './lib/wrapped'
+import { Story } from './components/Story'
+import { Glyph } from './components/Glyph'
+import { SuiDroplet, SuiLogo } from './components/Brand'
+import { Ocean } from './components/Ocean'
+import { TIERS } from './lib/archetypes'
+import { MAX_WALLETS, YEAR } from './lib/config'
+
+type View =
+  | { kind: 'form'; error?: string }
+  | { kind: 'loading'; done: number; total: number }
+  | { kind: 'story'; wrapped: Wrapped }
+
+const LOADING_LINES = [
+  'Diving into the chain…',
+  'Counting your transactions…',
+  'Finding your favourite apps…',
+  'Weighing your gas, all of it…',
+  'Checking your NFTs and wallet age…',
+  'Printing your card…',
+]
+
+const CARD_TYPES: Array<{ glyph: Parameters<typeof Glyph>[0]['kind']; name: string }> = [
+  { glyph: 'blocks', name: 'Architect' },
+  { glyph: 'gear', name: 'Machine' },
+  { glyph: 'whale', name: 'Whale' },
+  { glyph: 'coin', name: 'Bitcoin Pioneer' },
+  { glyph: 'book', name: 'Orderbook Sniper' },
+  { glyph: 'box', name: 'Storage Keeper' },
+  { glyph: 'vault', name: 'Yield Farmer' },
+  { glyph: 'swap', name: 'Alchemist' },
+  { glyph: 'moon', name: 'Night Owl' },
+  { glyph: 'compass', name: 'Explorer' },
+  { glyph: 'drop', name: 'Regular' },
+  { glyph: 'ghost', name: 'Ghost' },
+]
+
+function Header() {
+  return (
+    <header className="topbar">
+      <div className="topbar-brand">
+        <SuiLogo height={26} />
+        <span className="topbar-tag">Wrapped {YEAR}</span>
+      </div>
+      <span className="topbar-note">Community edition</span>
+    </header>
+  )
+}
+
+export default function App() {
+  const [view, setView] = useState<View>({ kind: 'form' })
+  const [wallets, setWallets] = useState('')
+  const [name, setName] = useState('')
+  const [photo, setPhoto] = useState<string | null>(null)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const inputs = splitInputs(wallets)
+    if (!inputs.length) {
+      setView({ kind: 'form', error: 'Add a wallet address or SuiNS name first.' })
+      return
+    }
+    setView({ kind: 'loading', done: 0, total: 1 })
+    try {
+      const wrapped = await buildWrapped(inputs, name, (done, total) => setView({ kind: 'loading', done, total }))
+      setView({ kind: 'story', wrapped })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      setView({ kind: 'form', error: message })
+    }
+  }
+
+  function pickPhoto(file: File | undefined) {
+    if (!file) return
+    // Read locally only: the picture is never uploaded anywhere.
+    const reader = new FileReader()
+    reader.onload = () => setPhoto(typeof reader.result === 'string' ? reader.result : null)
+    reader.readAsDataURL(file)
+  }
+
+  let content
+  if (view.kind === 'story') {
+    content = <Story wrapped={view.wrapped} photo={photo} onRestart={() => setView({ kind: 'form' })} />
+  } else if (view.kind === 'loading') {
+    const pct = Math.round((view.done / view.total) * 100)
+    const line = LOADING_LINES[Math.min(LOADING_LINES.length - 1, Math.floor((pct / 100) * LOADING_LINES.length))]
+    content = (
+      <div className="center-fill">
+        <div className="loader glass">
+          <div className="loader-drop">
+            <span className="ring r1" />
+            <span className="ring r2" />
+            <SuiDroplet height={64} />
+          </div>
+          <p className="lead">{line}</p>
+          <div className="meter">
+            <div style={{ width: `${pct}%` }} />
+          </div>
+          <p className="fine">Busy wallets can take up to a minute.</p>
+        </div>
+      </div>
+    )
+  } else {
+    const count = splitInputs(wallets).length
+    content = (
+      <div className="landing">
+        <section className="intro">
+          <div className="eyebrow">
+            <span className="dot" /> Your year on chain
+          </div>
+          <h1>
+            Your {YEAR} on Sui,
+            <br />
+            <span className="grad">wrapped.</span>
+          </h1>
+          <p className="lead">
+            Every swap, every streak, every late-night transaction. See your year on Sui and get the card that sums you up.
+          </p>
+
+          <form onSubmit={submit} className="form glass">
+            <label>
+              <span>Wallets</span>
+              <textarea
+                value={wallets}
+                onChange={(e) => setWallets(e.target.value)}
+                placeholder={'0x… address, name.sui or @name\nAdd up to 3, one per line'}
+                rows={3}
+              />
+              {count > MAX_WALLETS && <em className="warn">Only the first {MAX_WALLETS} will be used.</em>}
+            </label>
+
+            <div className="form-row">
+              <label>
+                <span>Name on your card</span>
+                <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder="Optional" />
+              </label>
+              <label className="photo-pick">
+                <span>Picture</span>
+                <div className="photo-btn">
+                  {photo ? <img src={photo} alt="" /> : <span>+ Add</span>}
+                  <input type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+                </div>
+              </label>
+            </div>
+
+            {view.error && <p className="error">{view.error}</p>}
+            <button className="primary big-btn" type="submit">
+              Make my Wrapped
+            </button>
+            <p className="fine center">No wallet connection. No sign-in. Your picture never leaves this device.</p>
+          </form>
+        </section>
+
+        <section className="showcase">
+          <div className="hero-art">
+            <div className="hero-orb" />
+            <span className="ring r1" />
+            <span className="ring r2" />
+            <span className="ring r3" />
+            <div className="hero-drop">
+              <SuiDroplet height={150} />
+            </div>
+            {(['whale', 'coin', 'swap', 'moon', 'box', 'compass'] as const).map((g, i) => (
+              <div key={g} className={`orbit-chip o${i}`}>
+                <Glyph kind={g} size={24} color="#e6f2ff" />
+              </div>
+            ))}
+            <div className="hero-note glass">
+              <b>Your NFTs, on your card</b>
+              <span>We pull the NFTs from your wallet and kiosks and put your favourite on your card.</span>
+            </div>
+          </div>
+          <div className="types glass">
+            <div className="kicker">12 card types</div>
+            <div className="type-grid">
+              {CARD_TYPES.map((t) => (
+                <div key={t.name} className="type-chip" title={`The ${t.name}`}>
+                  <Glyph kind={t.glyph} size={26} color="#cfe6ff" />
+                  <span>{t.name}</span>
+                </div>
+              ))}
+            </div>
+            <div className="tier-row">
+              {TIERS.map((t) => (
+                <span key={t.name} className="tier-chip" style={{ borderColor: t.color, color: t.color }}>
+                  {t.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Ocean />
+      <main className="page">
+        <Header />
+        {content}
+        <footer className="foot">
+          Data from Sui mainnet. Community-made, not affiliated with or endorsed by Sui Foundation or Mysten Labs. Sui and the Sui logo belong to their owners.
+        </footer>
+      </main>
+    </>
+  )
+}
